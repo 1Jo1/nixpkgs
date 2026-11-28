@@ -35,10 +35,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
   nativeCheckInputs = [ gitMinimal ];
 
   checkFlags = [
-    # Sandbox RPC and network proxy tests bind Unix/TCP sockets, which the
-    # Nix build sandbox on Darwin doesn't permit.
+    # Sandbox RPC, network proxy and port tests bind Unix/TCP sockets, which
+    # the Nix build sandbox on Darwin doesn't permit.
     "--skip=sandbox::network_proxy::tests"
     "--skip=sandbox::rpc::tests"
+    "--skip=command::close::tests::sandbox_guest_close_sends_rpc_request"
+    "--skip=remote::credentials::tests::busy_ports_are_detected"
+    # File system watches fail to register in the Nix build sandbox on Darwin.
+    "--skip=command::sidebar::daemon::workers::tests::git_watch_churn_delivers_events_and_stops"
+    "--skip=command::sidebar::daemon::workers::tests::positive_root_cache_rediscovers_nested_repository"
+    "--skip=command::sidebar::daemon::workers::tests::project_config_watcher_recovers_registration_and_directory_replacement"
   ];
 
   postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
