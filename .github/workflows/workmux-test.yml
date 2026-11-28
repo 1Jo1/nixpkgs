@@ -1,0 +1,38 @@
+# Throwaway: builds and checks pkgs/by-name/wo/workmux on this branch. Not for upstream.
+name: workmux-test
+on: push
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            system: x86_64-linux
+            sandbox: "true"
+          - os: macos-15
+            system: aarch64-darwin
+            sandbox: relaxed
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: sandbox = ${{ matrix.sandbox }}
+      - name: build and check
+        run: |
+          set -euxo pipefail
+          test "$(nix-instantiate --eval -E builtins.currentSystem)" = '"${{ matrix.system }}"'
+          out=$(nix-build -A workmux --no-out-link)
+          version=$(sed -n 's/^  version = "\(.*\)";$/\1/p' pkgs/by-name/wo/workmux/package.nix)
+          HOME=$(mktemp -d)
+          export HOME
+          test "$("$out/bin/workmux" --version)" = "workmux $version"
+          "$out/bin/workmux" --help >/dev/null
+          test "$(ls "$out/share/skills/workmux" | xargs)" = "coordinator merge open-pr rebase workmux worktree"
+          for skill in "$out"/share/skills/workmux/*; do test -f "$skill/SKILL.md"; done
+          test ! -e "$out/share/workmux"
+          test -s "$out/share/bash-completion/completions/workmux.bash"
+          test -s "$out/share/fish/vendor_completions.d/workmux.fish"
+          test -s "$out/share/zsh/site-functions/_workmux"
+          echo "OK ${{ matrix.system }} sandbox=$(nix --extra-experimental-features nix-command config show sandbox) $out"
